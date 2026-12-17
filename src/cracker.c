@@ -1,4 +1,5 @@
 #include <ctype.h>
+#include <iso646.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -180,6 +181,83 @@ bool hexadecimalDecode(const char *input, unsigned char *output)
 }
 
 
+void byteANDDecode(const char *input, uint8_t mask, unsigned char *output)
+{
+    size_t index;
+    for (index = 0; input[index] != '\0'; index++)
+    {
+        output[index] = (unsigned char) input[index] & mask;
+    }
+    output[index] = '\0';
+}
+
+
+void byteORDecode(const char *input, uint8_t mask, unsigned char *output)
+{
+    size_t index;
+    for (index = 0; input[index] != '\0'; index++)
+    {
+        output[index] = (unsigned char) input[index] | mask;
+    }
+    output[index] = '\0';
+}
+
+
+void byteXORDecode(const char *input, uint8_t mask, unsigned char *output)
+{
+    size_t index;
+    for (index = 0; input[index] != '\0'; index++)
+    {
+        output[index] = (unsigned char) input[index] ^ mask;
+    }
+    output[index] = '\0';
+}
+
+
+void byteShiftDecode(const char *input, uint8_t shift, unsigned char *output)
+{
+    size_t index;
+    for (index = 0; input[index] != '\0'; index++)
+    {
+        output[index] = (unsigned char) (input[index] + shift);
+    }
+    output[index] = '\0';
+}
+
+
+// a * x + b (mod 26)
+// where a is coprime with 26
+bool affineCipherDecode(const char *input, const unsigned int a, const int b, unsigned char *output)
+{
+    // check that a is coprime with 26
+    int aInverse;
+    for (size_t i = 0; i < AFFINE_MULTIPLIERS; i++) {
+        if (coprimes26Table[i].a == a) {
+            aInverse = coprimes26Table[i].coprime;
+            break;
+        }
+        if (i == AFFINE_MULTIPLIERS - 1) return false;
+    }
+
+    size_t index = 0;
+    for (index = 0; input[index] != '\0'; index++)
+    {
+        char inputChar = tolower((unsigned char) input[index]);
+        if (inputChar < 'a' || inputChar > 'z')
+        {
+            output[index] = inputChar;
+            continue; // if its not a letter dont do the conversion
+        }
+
+        int inputCharValue = inputChar - 'a';
+        int decoded = ((aInverse * (inputCharValue - b)) % 26 + 26) % 26;
+        output[index] = alphabetIndex0[decoded];
+    }
+    output[index] = '\0';
+    return true;
+}
+
+
 bool bruteForce(const char *input, Result* results)
 {
     // output is the decoded string + '\0'
@@ -194,8 +272,8 @@ bool bruteForce(const char *input, Result* results)
     for (int shift = 0; shift < CAESAR_RESULTS; shift++)
     {
         Result* result = &results[shift];
-        result->cipherName = "caesar";
-        result->shift = shift;
+        result->type = CAESAR;
+        result->params.shift = shift;
         result->valid = true;
         result->output = malloc(bufferSize);
 
@@ -207,8 +285,7 @@ bool bruteForce(const char *input, Result* results)
 
     // atbash 1
     Result* atbash = &results[cumulativeIndex];
-    atbash->cipherName = "atbash";
-    atbash->shift = -1; // no shift
+    atbash->type = ATBASH;
     atbash->valid = true;
     atbash->output = malloc(bufferSize);
     if (!atbash->output)return false;
@@ -218,8 +295,7 @@ bool bruteForce(const char *input, Result* results)
 
     // base64 1 or 0
     Result* base64 = &results[cumulativeIndex];
-    base64->cipherName = "base64";
-    base64->shift = -1; // no shift
+    base64->type = BASE64;
     base64->output = malloc(bufferSize); // can lead to unused memory 
     if (!base64->output) return false;
 
@@ -228,8 +304,7 @@ bool bruteForce(const char *input, Result* results)
 
     // railfence 1 or 0
     Result* railfence = &results[cumulativeIndex];
-    railfence->cipherName = "railfence";
-    railfence->shift = -1; // no shift
+    railfence->type = RAILFENCE;
     railfence->output = malloc(bufferSize);
     if (!railfence->output) return false;
 
@@ -238,13 +313,90 @@ bool bruteForce(const char *input, Result* results)
 
     // hexadecimal 1 or 0
     Result* hexadecimal = &results[cumulativeIndex];
-    hexadecimal->cipherName = "hexadecimal";
-    hexadecimal->shift = -1; // no shift
+    hexadecimal->type = HEXADECIMAL;
     hexadecimal->output = malloc(bufferSize);
     if (!hexadecimal->output) return false;
 
     hexadecimal->valid = hexadecimalDecode(input, hexadecimal->output);
     cumulativeIndex++;
+
+    // and 256
+    uint8_t mask = 255;
+    do {
+        mask++;
+        Result* result = &results[cumulativeIndex + mask];
+        result->type = BYTE_AND;
+        result->params.mask = mask;
+        result->valid = true;
+        result->output = malloc(bufferSize);
+
+        if (!result->output)
+            return false;
+        byteANDDecode(input, mask, result->output);
+    } while (mask != AND_RESULTS - 1);
+    cumulativeIndex += AND_RESULTS;
+
+    // or 256
+    do {
+        mask++;
+        Result* result = &results[cumulativeIndex + mask];
+        result->type = BYTE_OR;
+        result->params.mask = mask;
+        result->valid = true;
+        result->output = malloc(bufferSize);
+
+        if (!result->output)
+            return false;
+        byteORDecode(input, mask, result->output);
+    } while(mask != OR_RESULTS - 1);
+    cumulativeIndex += OR_RESULTS;
+
+    // xor 256
+    do {
+        mask++;
+        Result* result = &results[cumulativeIndex + mask];
+        result->type = BYTE_XOR;
+        result->params.mask = mask;
+        result->valid = true;
+        result->output = malloc(bufferSize);
+
+        if (!result->output)
+            return false;
+        byteXORDecode(input, mask, result->output);
+    } while(mask != XOR_RESULTS - 1);
+    cumulativeIndex += XOR_RESULTS;
+
+    uint8_t shift = 255;
+    // byteshift 256
+    do {
+        shift++;
+        Result* result = &results[cumulativeIndex + shift];
+        result->type = BYTE_SHIFT;
+        result->params.shift = shift;
+        result->valid = true;
+        result->output = malloc(bufferSize);
+
+        if (!result->output)
+            return false;
+        byteShiftDecode(input, shift, result->output);
+    } while(shift != BYTESHIFT_RESULTS - 1);
+    cumulativeIndex += BYTESHIFT_RESULTS;
+
+    for (size_t i = 0; i < AFFINE_MULTIPLIERS; i++)
+    {
+        uint8_t a = coprimes26Table[i].a;
+        for (uint8_t b = 0; b < AFFINE_OFFSETS; b++)
+        {
+            Result* result = &results[cumulativeIndex++];
+            result->type = AFFINE;
+            result->params.affine.a = a;
+            result->params.affine.b = b;
+            result->output = malloc(bufferSize);
+            if (!result->output) return false;
+
+            result->valid = affineCipherDecode(input, a, b, result->output);
+        }
+    }
 
     return true;
 }

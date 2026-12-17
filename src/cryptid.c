@@ -13,14 +13,48 @@ void cleanResults(Result* results)
 }
 
 
-void printResults(Result* results)
+// relates enum to cipher names
+static const char* const cipherNames[] = {
+    [CAESAR] = "caesar",
+    [ATBASH] = "atbash",
+    [BASE64] = "base64",
+    [RAILFENCE] = "railfence",
+    [HEXADECIMAL] = "hexadecimal",
+    [BYTE_AND] = "AND",
+    [BYTE_OR] = "OR",
+    [BYTE_XOR] = "XOR",
+    [BYTE_SHIFT] = "byteshift",
+    [AFFINE] = "affine",
+};
+
+void printResults(const Result* results)
 {
     for (int i = 0; i < TOTAL_RESULTS; i++)
     {
         Result currentResult = results[i];
 
-        printf("Result %d: Cipher: %s", i, currentResult.cipherName);
-        if (currentResult.shift != -1) printf(" Shift: %d", currentResult.shift);
+        printf("Result %d: Cipher: %s", i, cipherNames[currentResult.type]);
+        switch (currentResult.type)
+        {
+            case CAESAR:
+            case BYTE_SHIFT:
+                printf(" Shift: %d", currentResult.params.shift);
+                break;
+            case BYTE_AND:
+            case BYTE_OR:
+            case BYTE_XOR:
+                printf(" Mask: %d", currentResult.params.mask);
+                break;
+            case AFFINE:
+                printf(" a: %d b: %d", currentResult.params.affine.a,
+                       currentResult.params.affine.b);
+                break;
+            case ATBASH:
+            case BASE64:
+            case RAILFENCE:
+            case HEXADECIMAL:
+                break;
+        }
 
         if (!currentResult.valid) printf("\nCould not decode\n\n");
         else printf("\nOutput: %s\n\n", currentResult.output);
