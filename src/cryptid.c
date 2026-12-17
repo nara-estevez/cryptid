@@ -21,14 +21,17 @@ void printResults(Result* results)
 
         printf("Result %d: Cipher: %s", i, currentResult.cipherName);
         if (currentResult.shift != -1) printf(" Shift: %d", currentResult.shift);
-        printf("\nOutput: %s\n\n", currentResult.output);
+
+        if (!currentResult.valid) printf("\nCould not decode\n\n");
+        else printf("\nOutput: %s\n\n", currentResult.output);
     }
 }
 
-int main()
+int main(int argc, char* argv[])
 {
     // test input
-    char *code = "Svool, Dliow!";
+    const char *code;
+    if (argc > 1) code = argv[1];
     
     Result* results = malloc(TOTAL_RESULTS * sizeof(*results));
 
