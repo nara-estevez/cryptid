@@ -29,9 +29,9 @@ void printResults(Result* results)
 
 int main(int argc, char* argv[])
 {
-    // test input
     const char *code;
     if (argc > 1) code = argv[1];
+    else code = "ZW5jb2RpbmcgYW5kIGRlY29kaW5n"; // test input
     
     Result* results = malloc(TOTAL_RESULTS * sizeof(*results));
 

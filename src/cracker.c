@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -10,7 +11,7 @@
 * limitations: all ciphers assume english 26 letter alphabet
 */
 
-void caesarCipher(const char *input, int shift, char* output)
+void caesarCipher(const char *input, int shift, unsigned char* output)
 {
     size_t i;
     for (i = 0; input[i] != '\0'; i++)
@@ -29,7 +30,7 @@ void caesarCipher(const char *input, int shift, char* output)
 }
 
 
-void atbashCipher(const char *input, char *output)
+void atbashCipher(const char *input, unsigned char *output)
 {
     size_t i;
     for (i = 0; input[i] != '\0'; i++)
@@ -56,7 +57,7 @@ int findBase64Value(char character)
 }
 
 
-bool base64decode(const char *input, char *output)
+bool base64decode(const char *input, unsigned char *output)
 {
     const size_t inputLength = strlen(input);
 
@@ -98,6 +99,83 @@ bool base64decode(const char *input, char *output)
     }
 
     output[outputIndex] = '\0';
+    return true;
+}
+
+
+bool railFenceDecode(const char *input, unsigned char *output)
+{
+    size_t railCount = 1;
+    size_t length = 0;
+    for (size_t i = 0; input[i] != '\0'; i++) 
+    {
+        if (input[i] == ' ') railCount++;
+        else length++;
+    }
+
+    if (railCount == 1) 
+    {
+        memcpy(output, input, length + 1);
+        return true;
+    }
+    if (railCount > length) return false;
+
+    size_t cycle = 2 * (railCount - 1);
+    // for every rail, put the character in the corresponding position in output
+    for (size_t rail = 0; rail < railCount; rail++) 
+    {
+        size_t index = rail; // initial index = rail number
+        size_t step = cycle - (2 * rail); // how much the index increases
+        if (step == 0) step = cycle; // bottom rail has step = 0 -> fix edge case
+
+        while (index < length) 
+        {
+            // if we end rail prematurely -> input not valid
+            if (*input == ' ' || *input == '\0') return false;
+            output[index] = *input++;
+            index += step;
+            
+            // even number of rails = inside rails alternate step
+            if (step != cycle) step = cycle - step;
+        }
+        // rail is expected to end -> if not then input is not valid
+        if (rail + 1 < railCount && *input++ != ' ') return false;
+    }
+
+    output[length] = '\0';
+    return true;
+}
+
+
+bool hexadecimalDecode(const char *input, unsigned char *output)
+{
+    size_t outputIndex = 0;
+    char hexByte[3];
+    size_t hexByteIndex = 0;
+    for (size_t index = 0; input[index] != '\0'; index++)
+    {
+        // check if its a hex value or a space: otherwise not valid
+        if(isxdigit((unsigned char) input[index])) hexByte[hexByteIndex++] = input[index];
+        else if (input[index] != ' ') {
+            output[outputIndex] = '\0';
+            return false;
+        }
+
+        // we have the full byte -> convert to char
+        if (hexByteIndex == 2)
+        {
+            hexByte[2] = '\0';
+            hexByteIndex = 0;
+            long hexCharacter = strtol(hexByte, NULL, 16);
+
+            // if the byte is  not a printable character: false
+            if (hexCharacter < 32 || hexCharacter > 126) return false;
+            else output[outputIndex++] = (unsigned char) hexCharacter;
+        }
+    }
+    output[outputIndex] = '\0';
+    if (hexByteIndex > 0) return false; // we have hanging characters -> definitely not valid
+    if (outputIndex == 0) return false; // if the string is blank reject it
     return true;
 }
 
@@ -146,6 +224,26 @@ bool bruteForce(const char *input, Result* results)
     if (!base64->output) return false;
 
     base64->valid = base64decode(input, base64->output);
+    cumulativeIndex++;
+
+    // railfence 1 or 0
+    Result* railfence = &results[cumulativeIndex];
+    railfence->cipherName = "railfence";
+    railfence->shift = -1; // no shift
+    railfence->output = malloc(bufferSize);
+    if (!railfence->output) return false;
+
+    railfence->valid = railFenceDecode(input, railfence->output);
+    cumulativeIndex++;
+
+    // hexadecimal 1 or 0
+    Result* hexadecimal = &results[cumulativeIndex];
+    hexadecimal->cipherName = "hexadecimal";
+    hexadecimal->shift = -1; // no shift
+    hexadecimal->output = malloc(bufferSize);
+    if (!hexadecimal->output) return false;
+
+    hexadecimal->valid = hexadecimalDecode(input, hexadecimal->output);
     cumulativeIndex++;
 
     return true;
