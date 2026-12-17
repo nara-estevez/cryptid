@@ -1,6 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include "cracker.h"
+#include "decoder.h"
+#include "evaluator.h"
+
+
+#define SCORE_THRESHOLD 60
 
 
 // cleans results array
@@ -33,6 +37,9 @@ void printResults(const Result* results)
     {
         Result currentResult = results[i];
 
+        // filter results so we dont print 1000 garbage answers
+        if (currentResult.score < SCORE_THRESHOLD) continue;
+
         printf("Result %d: Cipher: %s", i, cipherNames[currentResult.type]);
         switch (currentResult.type)
         {
@@ -57,7 +64,11 @@ void printResults(const Result* results)
         }
 
         if (!currentResult.valid) printf("\nCould not decode\n\n");
-        else printf("\nOutput: %s\n\n", currentResult.output);
+        else {
+            printf("\nOutput: %s\n", currentResult.output);
+
+            printf("Evaluator score: %d\n\n", currentResult.score);
+        }
     }
 }
 
@@ -68,7 +79,6 @@ int main(int argc, char* argv[])
     else code = "ZW5jb2RpbmcgYW5kIGRlY29kaW5n"; // test input
     
     Result* results = malloc(TOTAL_RESULTS * sizeof(*results));
-
     if (!results) return EXIT_FAILURE;
 
     if (!bruteForce(code, results))
@@ -77,7 +87,16 @@ int main(int argc, char* argv[])
         return EXIT_FAILURE;
     }
 
+    if (!evaluateResults(results))
+    {
+        fprintf(stderr, "Could not load data/words.txt for scoring.\n");
+        cleanResults(results);
+        return EXIT_FAILURE;
+    }
+
     printResults(results);
+    
+    // cleanup
     cleanResults(results);
 
     return EXIT_SUCCESS;

@@ -1,3 +1,6 @@
+#ifndef CRYPTID_DECODER_H
+#define CRYPTID_DECODER_H
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -20,6 +23,7 @@ typedef struct result {
     unsigned char* output;
     CipherType type;
     bool valid;
+    int score;
 
     // optional parameters
     union {
@@ -62,3 +66,5 @@ static const coprimesTableEntry coprimes26Table[AFFINE_MULTIPLIERS] =
 static const char alphabetIndex0[27] = "abcdefghijklmnopqrstuvwxyz";
 
 bool bruteForce(const char *input, Result* results);
+
+#endif

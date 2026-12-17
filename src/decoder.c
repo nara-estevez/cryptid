@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include "cracker.h"
+#include "decoder.h"
 
 /*
 * for all ciphers in this file, the output string has to be malloced before the call

@@ -1,0 +1,167 @@
+#define _POSIX_C_SOURCE 200809L
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+#include "evaluator.h"
+#include "decoder.h"
+#include <stdlib.h>
+
+
+// iterates through the siblings of the current child
+static TrieNode* findChild(TrieNode* node, unsigned char byte)
+{
+    for (TrieNode* child = node->children; child; child = child->nextSibling) {
+        if (child->value == byte) return child;
+    }
+    return NULL;
+}
+
+
+bool insert(TrieNode* root, const char* key)
+{
+    if (!root || !key) return false;
+
+    while (*key)
+    {
+        unsigned char byte = (unsigned char) *key++;
+        TrieNode* child = findChild(root, byte);
+        // if next character isnt in this path (no child) -> create a child and add it
+        if (!child)
+        {
+            child = malloc(sizeof(*child));
+            if (!child) return false;
+
+            *child = (TrieNode){.value = byte, .nextSibling = root->children};
+            root->children = child;
+        }
+        root = child; // move down the tree
+    }
+    // mark branch as ended
+    root->isEnd = true;
+    return true;
+}
+
+
+bool search(TrieNode* root, const char* key)
+{
+    if (!root || !key) return false;
+
+    while (*key)
+    {
+        // try to find the key, if fails then false
+        root = findChild(root, (unsigned char)*key++);
+        if (!root) return false;
+    }
+    // only true if the branch ends -> if not its just prefix match
+    return root->isEnd;
+}
+
+
+// free memory
+void clearTrie(TrieNode* root)
+{
+    if (!root) return;
+
+    while (root->children)
+    {
+        TrieNode* child = root->children;
+        root->children = child->nextSibling;
+        clearTrie(child);
+    }
+    free(root);
+}
+
+
+TrieNode* initializeDictionary(void)
+{
+    FILE* file = fopen("data/words.txt", "r");
+    if (!file) return NULL;
+
+    // allocate memory for trie
+    TrieNode* root = calloc(1, sizeof(*root));
+    if (!root)
+    {
+        fclose(file);
+        return NULL;
+    }
+
+    char* line = NULL;
+    size_t capacity = 0;
+    bool successFlag = true;
+    while (getline(&line, &capacity, file) != -1)
+    {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (line[0] && !insert(root, line))
+        {
+            successFlag = false;
+            break;
+        }
+    }
+
+    free(line);
+    if (!feof(file) || ferror(file)) successFlag = false;
+    if (fclose(file) != 0) successFlag = false;
+    if (!successFlag)
+    {
+        clearTrie(root);
+        return NULL;
+    }
+    return root;
+}
+
+
+// scores string based on dictionary -> longer substring match = more points quadratically
+int evaluateString(TrieNode* dictionary, const unsigned char* testString)
+{
+    if (!dictionary || !testString) return 0;
+
+    int score = 0;
+    for (const unsigned char* start = testString; *start; start++)
+    {
+        TrieNode* node = dictionary;
+        int length = 0;
+        for (const unsigned char* end = start; *end; end++)
+        {
+            // Fold ASCII letters for lookup only, preserving the decoded output.
+            unsigned char byte = *end;
+            if (byte >= 'A' && byte <= 'Z') byte += 'a' - 'A';
+            node = findChild(node, byte);
+            if (!node) break;
+
+            length++;
+            if (node->isEnd) score += length * length;
+        }
+    }
+    return score;
+}
+
+
+// static function for qsort
+static int compareScores(const void* left, const void* right)
+{
+    const Result* a = left;
+    const Result* b = right;
+    if (a->score != b->score)
+        return a->score > b->score ? -1 : 1;
+    return b->valid - a->valid;
+}
+
+
+Result* evaluateResults(Result* results)
+{
+    if (!results) return NULL;
+
+    TrieNode* dictionary = initializeDictionary();
+    if (!dictionary) return NULL;
+
+    for (size_t i = 0; i < TOTAL_RESULTS; i++)
+    {
+        Result* result = &results[i];
+        result->score = result->valid ? evaluateString(dictionary, result->output) : 0;
+    }
+    clearTrie(dictionary);
+
+    // sorts the results based on the score
+    qsort(results, TOTAL_RESULTS, sizeof(*results), compareScores);
+    return results;
+}
