@@ -382,6 +382,7 @@ bool bruteForce(const char *input, Result* results)
     } while(shift != BYTESHIFT_RESULTS - 1);
     cumulativeIndex += BYTESHIFT_RESULTS;
 
+    // affine 312
     for (size_t i = 0; i < AFFINE_MULTIPLIERS; i++)
     {
         uint8_t a = coprimes26Table[i].a;

@@ -122,7 +122,7 @@ int evaluateString(TrieNode* dictionary, const unsigned char* testString)
         int length = 0;
         for (const unsigned char* end = start; *end; end++)
         {
-            // Fold ASCII letters for lookup only, preserving the decoded output.
+            // to lowercase
             unsigned char byte = *end;
             if (byte >= 'A' && byte <= 'Z') byte += 'a' - 'A';
             node = findChild(node, byte);

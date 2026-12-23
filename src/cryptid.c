@@ -21,7 +21,7 @@ void cleanResults(Result* results)
 static const char* const cipherNames[] = {
     [CAESAR] = "caesar",
     [ATBASH] = "atbash",
-    [BASE64] = "base64",
+    [BASE64] = "base64", // test input ZW5jb2RpbmcgYW5kIGRlY29kaW5n
     [RAILFENCE] = "railfence",
     [HEXADECIMAL] = "hexadecimal",
     [BYTE_AND] = "AND",
@@ -76,7 +76,11 @@ int main(int argc, char* argv[])
 {
     const char *code;
     if (argc > 1) code = argv[1];
-    else code = "ZW5jb2RpbmcgYW5kIGRlY29kaW5n"; // test input
+    else 
+    {
+        fprintf(stderr, "Usage: ./cryptid [ENCODED STRING]");
+        return EXIT_FAILURE;
+    }
     
     Result* results = malloc(TOTAL_RESULTS * sizeof(*results));
     if (!results) return EXIT_FAILURE;
