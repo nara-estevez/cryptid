@@ -1,4 +1,4 @@
-#define _POSIX_C_SOURCE 200809L
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -110,28 +110,76 @@ TrieNode* initializeDictionary(void)
 }
 
 
-// scores string based on dictionary -> longer substring match = more points quadratically
-int evaluateString(TrieNode* dictionary, const unsigned char* testString)
+// weight is length of the string match cubed
+static double wordWeight(size_t length)
+{
+    double weight = (double) length;
+    return weight * weight * weight; // return strong weight if the match is longer than 3 letters
+}
+
+
+// scores string based on dictionary 
+// looks for highest score from every combination of non overlapping words 
+double evaluateString(TrieNode* dictionary, const unsigned char* testString)
 {
     if (!dictionary || !testString) return 0;
 
-    int score = 0;
-    for (const unsigned char* start = testString; *start; start++)
+    size_t len = strlen((const char*)testString);
+    double* dp = (double*) calloc(len + 1, sizeof(double));
+    size_t* coveredChars = (size_t*)calloc(len + 1, sizeof(size_t));
+    if (!dp || !coveredChars) {
+        free(dp);
+        free(coveredChars);
+        return 0.0;
+    }
+
+    // for every letter in the string
+    for (size_t i = 0; i < len; i++)
     {
-        TrieNode* node = dictionary;
-        int length = 0;
-        for (const unsigned char* end = start; *end; end++)
+        // gaps between words are skipped (best possible score for dp[i] = dp[i + 1])
+        if (dp[i] > dp[i + 1] || (dp[i] == dp[i + 1] && coveredChars[i] > coveredChars[i + 1]))
         {
-            // to lowercase
-            unsigned char byte = *end;
-            if (byte >= 'A' && byte <= 'Z') byte += 'a' - 'A';
+            dp[i + 1] = dp[i];
+            coveredChars[i + 1] = coveredChars[i];
+        }
+
+        // find words from dictionary starting at position i
+        // matches words of length j
+        TrieNode* node = dictionary;
+        for (size_t j = i; j < len; j++)
+        {
+            unsigned char byte = testString[j];
+            if (byte >= 'A' && byte <= 'Z') byte = (unsigned char)(byte + ('a' - 'A'));
+
             node = findChild(node, byte);
             if (!node) break;
 
-            length++;
-            if (node->isEnd) score += length * length;
+            size_t matchLen = j - i + 1;
+            // accepts matches if the word ended and its >= 3 characters long
+            if (node->isEnd && matchLen >= 3)
+            {
+                double candidateScore = dp[i] + wordWeight(matchLen);
+                size_t candidateCoverage = coveredChars[i] + matchLen;
+
+                // if current score is higher, update the dp array
+                if (candidateScore > dp[j + 1])
+                {
+                    dp[j + 1] = candidateScore;
+                    coveredChars[j + 1] = candidateCoverage;
+                }
+            }
         }
     }
+
+    double coverage = (double)coveredChars[len] / (double)len;
+    // normalize the score dividing by length to prevent longer strings from having an advantage
+    // multiply by coverage ratio square to penalize not having full coverage (gaps between words)
+    double score = (dp[len] / (double)len) * (coverage * coverage);
+
+    free(dp);
+    free(coveredChars);
+
+    if (!isfinite(score)) return 0.0;
     return score;
 }
 

@@ -4,7 +4,7 @@
 #include "evaluator.h"
 
 
-#define SCORE_THRESHOLD 60
+#define SCORE_THRESHOLD 1.0
 
 
 // cleans results array
@@ -29,6 +29,7 @@ static const char* const cipherNames[] = {
     [BYTE_XOR] = "XOR",
     [BYTE_SHIFT] = "byteshift",
     [AFFINE] = "affine",
+    [BACON] = "bacon"
 };
 
 void printResults(const Result* results)
@@ -37,7 +38,7 @@ void printResults(const Result* results)
     {
         Result currentResult = results[i];
 
-        // filter results so we dont print 1000 garbage answers
+        // filter results so we dont print >1000 garbage answers
         if (currentResult.score < SCORE_THRESHOLD) continue;
 
         printf("Result %d: Cipher: %s", i, cipherNames[currentResult.type]);
@@ -60,6 +61,7 @@ void printResults(const Result* results)
             case BASE64:
             case RAILFENCE:
             case HEXADECIMAL:
+            case BACON:
                 break;
         }
 
@@ -67,7 +69,7 @@ void printResults(const Result* results)
         else {
             printf("\nOutput: %s\n", currentResult.output);
 
-            printf("Evaluator score: %d\n\n", currentResult.score);
+            printf("Evaluator score: %lf\n\n", currentResult.score);
         }
     }
 }

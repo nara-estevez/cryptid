@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "decoder.h"
@@ -258,6 +259,74 @@ bool affineCipherDecode(const char *input, const unsigned int a, const int b, un
 }
 
 
+static unsigned char mapBaconValue(uint8_t value, BaconAlphabet alphabet)
+{
+    if (value >= 32) return 0;
+
+    switch (alphabet) {
+        case BACON_ALPHABET_26_DIRECT:
+            return (value < 26) ? (unsigned char)('a' + value) : 0;
+
+        case BACON_ALPHABET_24_CLASSIC:
+            return BACON_TABLE_24_CLASSIC[value];
+
+        case BACON_ALPHABET_26_DISTINCT:
+            return BACON_TABLE_26_DISTINCT[value];
+
+        default:
+            return 0;
+    }
+}
+
+
+// only accepts strings with 2 different symbols and length of 0 mod 5
+// bool flag covers both possibilities (A = 0, B = 1 or A = 1, B = 0)
+bool baconCipherDecode(const char *input, const bool firstSymbolIs0, BaconAlphabet alphabet, unsigned char *output)
+{
+    // check that the input has 2 total different symbols -> else false
+    // check that the input is length 0 mod 5
+    // save first symbol as reference for 0
+    // for every 5 symbols convert to binary -> result + 'a' gives the char
+
+    size_t index = 0;
+    char symbols[2] = {input[0], '\0'};
+    for (index = 0; input[index] != '\0'; index++)
+    {
+        // check that the current char is in symbols[]
+        if (input[index] != symbols[0])
+        {
+            if (symbols[1] == '\0') symbols[1] = input[index];
+            else if (input[index] != symbols[1]) return false;
+        }
+    }
+    if (index % 5 != 0 || symbols[1] == '\0') return false;
+
+    char referenceZero = (firstSymbolIs0 ? symbols[0] : symbols[1]);
+    for (index = 0; input[index] != '\0'; index += 5)
+    {
+        // compare each char with the reference and OR the bits together
+        // 1 -> 10000
+        // 1 ->  1000
+        // 0 ->   000
+        // 1 ->    10
+        // 1 ->     1
+        uint8_t value =
+            (uint8_t) ((input[index] == referenceZero ? 0 : 1) << 4) |
+            (uint8_t) ((input[index + 1] == referenceZero ? 0 : 1) << 3) |
+            (uint8_t) ((input[index + 2] == referenceZero ? 0 : 1) << 2) |
+            (uint8_t) ((input[index + 3] == referenceZero ? 0 : 1) << 1) |
+            (uint8_t) ((input[index + 4] == referenceZero ? 0 : 1));
+
+        unsigned char decoded = mapBaconValue(value, alphabet);
+        if (decoded == 0) return false;
+
+        output[index / 5] = decoded;
+    }
+    output[index / 5] = '\0';
+    return true;
+}
+
+
 bool bruteForce(const char *input, Result* results)
 {
     // output is the decoded string + '\0'
@@ -396,6 +465,32 @@ bool bruteForce(const char *input, Result* results)
             if (!result->output) return false;
 
             result->valid = affineCipherDecode(input, a, b, result->output);
+        }
+    }
+
+    // bacon 6 (2 for each alphabet mapping)
+    for (size_t i = 0; i < 3; i++)
+    {
+        for (size_t j = 0; j < 2; j++)
+        {
+            Result* result = &results[cumulativeIndex++];
+            result->type = BACON;
+            result->output = malloc(bufferSize); // definitely more memory than needed
+            if (!result->output) return false;
+
+            BaconAlphabet alphabet;
+            switch (i) {
+                case 0:
+                    alphabet = BACON_ALPHABET_24_CLASSIC;
+                    break;
+                case 1:
+                    alphabet = BACON_ALPHABET_26_DIRECT;
+                    break;
+                case 2:
+                    alphabet = BACON_ALPHABET_26_DISTINCT;
+                    break;
+            }
+            result->valid = baconCipherDecode(input, (j == 0 ? false : true), alphabet, result->output);
         }
     }
 

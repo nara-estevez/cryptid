@@ -17,6 +17,7 @@ Currently, Cryptid goes through the following methods for string decoding:
 - Byte XOR Encoding with mask
 - Byte Shift Encoding
 - Affine Cipher
+- Bacon's Cipher
 
 Once decoded, the strings are scored using word frequency data for the English language to prevent displaying garbage results. The possible results are displayed in order from highest to lowest score.
 
